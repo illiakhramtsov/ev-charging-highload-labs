@@ -45,16 +45,17 @@ locust -f load-tests/locustfile.py --host=http://localhost:8080
 | 10 VUs | — | — | — | — | — | — |
 | 50 VUs | — | — | — | — | — | — |
 | 100 VUs | — | — | — | — | — | — |
-| 200 VUs | — | — | — | — | — | — |
+| 200 VUs (3 API + Nginx + Redis) | 724.73 | 50.92 | 12.88 | 237.80 | 357.36 | 0.00% |
+| 200 VUs (1 API без Redis) | 7.23 | 8350.00 | 3140.00 | 64000.00 | — | 6.55% |
 
 ## 5. Картка Performance Baseline (заповнити за результатами прогону)
 ```text
 === SYSTEM PERFORMANCE BASELINE ===
 Environment Config: Docker Desktop (Windows), 3x FastAPI instances, Nginx LB, Redis 7, PostgreSQL 16 (pool_size=10, max_overflow=20)
-Stable Throughput:  [Вписати Max RPS при p95 < 200ms]
-Saturation Point:   [Вписати поріг VUs / RPS, де latency починає експоненційно рости]
-p95 / p99 Latency:  [Вписати значення на стабільному навантаженні]
-Error Rate:         [Вписати % помилок у точці насичення]
+Stable Throughput:  724.73 RPS (3 API + Nginx + Redis, 200 VUs, 0.00% errors)
+Saturation Point:   > 200 VUs для оптимізованого стеку (для 1 API без Redis < 200 VUs: 7.23 RPS, 6.55% помилок)
+p95 / p99 Latency:  237.80 ms / 357.36 ms (avg 50.92 ms, p50 12.88 ms)
+Error Rate:         0.00% (оптимізований стек) / 6.55% (1 API без Redis)
 Critical Scenario:  Scenario C (Complex Workflow) / Scenario B (Write-Intensive)
 Primary Bottleneck: PostgreSQL Write I/O & Row Lock Contention / Connection Pool Exhaustion
 ```
