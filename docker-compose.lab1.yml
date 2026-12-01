@@ -1,0 +1,45 @@
+# Lab 1: System Design & Baseline MVP (1 API instance + PostgreSQL)
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ev_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ev_user
+      POSTGRES_PASSWORD: ev_password
+      POSTGRES_DB: ev_charging
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - ev-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ev_user -d ev_charging"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    container_name: ev_api_1
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://ev_user:ev_password@db:5432/ev_charging
+      INSTANCE_ID: api-1
+      CACHE_ENABLED: "false"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - ev-network
+
+volumes:
+  pg_data:
+
+networks:
+  ev-network:
+    driver: bridge

@@ -1,0 +1,116 @@
+# Full Distributed Stack (Labs 4 & 5): Nginx LB + 3 Stateless API instances + Redis Cache + PostgreSQL
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ev_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ev_user
+      POSTGRES_PASSWORD: ev_password
+      POSTGRES_DB: ev_charging
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - ev-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ev_user -d ev_charging"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: ev_redis
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
+    networks:
+      - ev-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api-1:
+    build: .
+    container_name: ev_api_1
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://ev_user:ev_password@db:5432/ev_charging
+      REDIS_URL: redis://redis:6379/0
+      INSTANCE_ID: api-1
+      CACHE_ENABLED: "${CACHE_ENABLED:-true}"
+      CACHE_TTL_SECONDS: "${CACHE_TTL_SECONDS:-60}"
+      ARTIFICIAL_DELAY_MS: "0"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - ev-network
+
+  api-2:
+    build: .
+    container_name: ev_api_2
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://ev_user:ev_password@db:5432/ev_charging
+      REDIS_URL: redis://redis:6379/0
+      INSTANCE_ID: api-2
+      CACHE_ENABLED: "${CACHE_ENABLED:-true}"
+      CACHE_TTL_SECONDS: "${CACHE_TTL_SECONDS:-60}"
+      ARTIFICIAL_DELAY_MS: "0"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - ev-network
+
+  api-3:
+    build: .
+    container_name: ev_api_3
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://ev_user:ev_password@db:5432/ev_charging
+      REDIS_URL: redis://redis:6379/0
+      INSTANCE_ID: api-3
+      CACHE_ENABLED: "${CACHE_ENABLED:-true}"
+      CACHE_TTL_SECONDS: "${CACHE_TTL_SECONDS:-60}"
+      ARTIFICIAL_DELAY_MS: "0"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - ev-network
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: ev_nginx
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api-1
+      - api-2
+      - api-3
+    networks:
+      - ev-network
+
+volumes:
+  pg_data:
+
+networks:
+  ev-network:
+    driver: bridge
